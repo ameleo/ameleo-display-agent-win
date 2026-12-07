@@ -1,7 +1,15 @@
 # Changelog
 
 This file lists the changes in each release. The builds are available on the
-[releases page](https://github.com/ameleo/ameleo-display-agent-win/releases).
+[releases page](https://github.com/ameleo/qdw-agent-win/releases).
+
+## Unreleased
+
+- The repository is renamed `qdw-agent-win`, the crate `qdw-agent`, and the release archive
+  `qdw-agent-win-<version>-x86_64-windows`. The D-Bus contract comes from
+  [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.4.1, the renamed
+  ameleo-display-protocol. What is installed keeps its names: `ameleo-display-agent.exe`, its
+  service, its print package and pipe.
 
 ## 0.4.2 — 2026-11-28
 

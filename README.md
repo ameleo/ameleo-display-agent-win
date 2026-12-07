@@ -1,9 +1,9 @@
-# ameleo-display-agent-win
+# qdw-agent-win
 
 A Windows guest agent for QEMU `-display dbus`, written in Rust. It replaces spice-vdagent-win:
 the host and the agent talk over one virtio-serial port, with a peer-to-peer D-Bus session on it
 and one versioned D-Bus interface per feature, as defined by
-[ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol).
+[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol).
 
 It provides the absolute mouse, the clipboard (text, images and files), the file transfer to
 Downloads, the client cameras, drives and printers, the display effects, and the signed-in user's
@@ -60,11 +60,11 @@ On Windows, with stable Rust:
 
 ```
 $env:RUSTFLAGS = '-C target-feature=+crt-static'
-cargo build --release -p ameleo-display-agent -p vcam-source --target-dir target\static
+cargo build --release -p qdw-agent -p vcam-source --target-dir target\static
 ```
 
 With the static C runtime, nothing else needs to be installed in the guest. Each release on the
-[releases page](https://github.com/ameleo/ameleo-display-agent-win/releases) provides these
+[releases page](https://github.com/ameleo/qdw-agent-win/releases) provides these
 files, already built, in a zip: the agent and `vcam_source.dll`. Copy them to a directory of the
 guest that the LocalService account can read. The Print Support App package is not in the zip: it
 is distributed apart.
@@ -120,7 +120,7 @@ Logging never blocks the agent: if the writer falls behind, lines are dropped.
 
 ## How the agent implements the protocol
 
-[ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol) documents the D-Bus
+[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) documents the D-Bus
 interfaces for hosts. This section describes how this agent implements them in Windows.
 
 The agent follows the D-Bus framing on the stream and polls `HostConnected` on the port, because
@@ -288,5 +288,5 @@ the temp directory.
 
 The agent is free software under the GNU General Public License, version 3 only; see
 [LICENSE](LICENSE). The D-Bus interfaces it implements,
-[ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol), are under the MIT
+[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol), are under the MIT
 or Apache-2.0 license, so that other hosts and agents can implement them.

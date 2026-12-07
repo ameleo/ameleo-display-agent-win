@@ -10,11 +10,11 @@ members = [
 version = "0.4.2"
 edition = "2024"
 license = "GPL-3.0-only"
-repository = "https://github.com/ameleo/ameleo-display-agent-win"
+repository = "https://github.com/ameleo/qdw-agent-win"
 
 [workspace.dependencies]
 # The D-Bus contract, imported as `proto`.
-proto = { package = "ameleo-display-protocol", git = "https://github.com/ameleo/ameleo-display-protocol", tag = "v0.4.0" }
+proto = { package = "qdw-agent-protocol", git = "https://github.com/ameleo/qdw-agent-protocol", tag = "v0.4.1" }
 zbus = { version = "6", default-features = false, features = ["p2p", "proxy", "service"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "net", "sync", "time"] }
 anyhow = "1"
