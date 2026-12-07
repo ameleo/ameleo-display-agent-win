@@ -1,11 +1,12 @@
 [package]
-name = "ameleo-display-agent"
+name = "qdw-agent"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Windows guest agent for QEMU D-Bus displays: peer-to-peer D-Bus over virtio-serial"
 
+# The program keeps the name agents are installed under (its service, its files).
 [[bin]]
 name = "ameleo-display-agent"
 path = "src/main.rs"

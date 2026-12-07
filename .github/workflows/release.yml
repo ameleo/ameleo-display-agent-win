@@ -28,11 +28,11 @@ jobs:
         # Static CRT: nothing to install in the guest.
         run: |
           $env:RUSTFLAGS = '-C target-feature=+crt-static'
-          cargo build --release --locked -p ameleo-display-agent -p vcam-source --target-dir target\static
+          cargo build --release --locked -p qdw-agent -p vcam-source --target-dir target\static
           if ($LASTEXITCODE) { throw 'cargo build failed' }
       - name: Archive
         run: |
-          $name = "ameleo-display-agent-$env:VERSION-x86_64-windows"
+          $name = "qdw-agent-win-$env:VERSION-x86_64-windows"
           New-Item -ItemType Directory $name | Out-Null
           Copy-Item target\static\release\ameleo-display-agent.exe, target\static\release\vcam_source.dll $name
           Copy-Item LICENSE, README.md, CHANGELOG.md $name
