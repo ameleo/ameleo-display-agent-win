@@ -9,21 +9,15 @@
 //! ameleo-display-agent service     service entry point (started by the SCM)
 //! ameleo-display-agent session     session agent (started by the service)
 //! ameleo-display-agent console     session agent in the foreground, logs on stderr
-//! ameleo-display-agent camera-decoder
-//!                                  H.264 decoder of the client cameras, sandboxed
-//!                                  (started by the session agent)
 //! ameleo-display-agent clipboard-helper
 //!                                  clipboard of files, as the user (started by the
 //!                                  session agent)
 //! ```
 
 #[cfg(windows)]
-mod camera;
-#[cfg(windows)]
 mod channel;
 #[cfg(windows)]
 mod clipboard;
-#[cfg(windows)]
 #[cfg(windows)]
 mod consent;
 #[cfg(windows)]
@@ -61,17 +55,12 @@ fn main() -> anyhow::Result<()> {
         }
         "session" => run_session("session", false),
         "console" => run_session("console", true),
-        "camera-test" => camera::run_test(),
-        "camera-controls" => camera::run_controls(),
-        "camera-decoder" => camera::sandbox::run_child(),
         "clipboard-helper" => {
             let _log = init_logging("clipboard-helper", false);
             file_clipboard::helper::run_helper()
         }
         _ => {
-            eprintln!(
-                "usage: ameleo-display-agent install|uninstall|service|session|console|camera-test|camera-controls"
-            );
+            eprintln!("usage: ameleo-display-agent install|uninstall|service|session|console");
             std::process::exit(2);
         }
     }

@@ -18,6 +18,13 @@ This file lists the changes in each release. The builds are available on the
 - **Client drives** (`Drive1`): a client drive mounted in the guest gives every program of the
   session, and anything that runs in it, the client's files. The agent no longer serves `Drive1`
   and no longer loads Dokany; Dokany may be uninstalled from the guests.
+- **Client cameras** (`Camera1`): the host now redirects the client's cameras as USB devices,
+  which Windows drives as ordinary webcams, so the agent no longer makes virtual cameras. Gone
+  with them: `vcam_source.dll`, the Frame Server media source that had to be signed, the
+  `vcam-shm` and `vcam-source` crates, the sandboxed H.264 decoder (`camera-decoder`), the
+  `camera-test` and `camera-controls` commands, and `AMELEO_DISPLAY_AGENT_CAMERA_BUFFER`.
+  `install` and `uninstall` remove what earlier versions registered: the media source's CLSIDs
+  and the decoder's AppContainer profile; `vcam_source.dll` may then be deleted.
 
 ## 0.4.2 — 2026-11-28
 

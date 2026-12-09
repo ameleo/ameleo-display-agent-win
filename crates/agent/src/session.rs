@@ -12,7 +12,6 @@ use tokio::sync::mpsc;
 use zbus::Connection;
 use zbus::connection::AuthMechanism;
 
-use crate::camera::Cameras;
 use crate::channel::port::{Port, PortEvent};
 use crate::channel::transport;
 use crate::consent::Consent;
@@ -45,10 +44,6 @@ pub async fn run() -> Result<()> {
     match Consent::new(locked.clone()) {
         Ok(c) => features.push(Arc::new(c)),
         Err(e) => tracing::warn!("nobody may view or control the session: {e}"),
-    }
-    match Cameras::new(Host::new(notify_tx.clone())) {
-        Ok(c) => features.push(Arc::new(c)),
-        Err(e) => tracing::warn!("no client cameras: {e:#}"),
     }
     let formats = features
         .iter()
@@ -218,12 +213,6 @@ fn handle_notify(n: Notify, conn: Option<Connection>, shared: &Arc<Shared>) {
                 let _ = reply.send(res);
             });
         }
-        Notify::Emit(emit) => match conn {
-            Some(conn) => {
-                tokio::spawn(emit(conn));
-            }
-            None => tracing::debug!("signal dropped: no D-Bus session"),
-        },
         Notify::SessionLocked(locked) => {
             tracing::info!(locked, "session lock state");
             shared.locked.store(locked, Ordering::Relaxed);
@@ -260,13 +249,7 @@ mod tests {
     async fn p2p_session_over_framed_stream() {
         let (notify_tx, _notify_rx) = mpsc::unbounded_channel();
         let locked = Arc::new(AtomicBool::new(false));
-        let mut features: Vec<Arc<dyn Feature>> = vec![Arc::new(FileTransfer::new(locked.clone()))];
-        // Only where Windows can make virtual cameras (not Windows 10).
-        let cameras = Cameras::new(Host::new(notify_tx.clone())).ok();
-        if let Some(c) = cameras {
-            features.push(Arc::new(c));
-        }
-        let has_cameras = features.len() == 2;
+        let features: Vec<Arc<dyn Feature>> = vec![Arc::new(FileTransfer::new(locked.clone()))];
         let shared = Shared::new(
             desktop::spawn(notify_tx, Vec::new()).unwrap(),
             locked,
@@ -314,15 +297,12 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(agent.version().await.unwrap(), env!("CARGO_PKG_VERSION"));
-        let mut channels = vec![
+        let channels = vec![
             proto::iface::MOUSE,
             proto::iface::CLIPBOARD,
             proto::iface::DISPLAY,
             proto::iface::FILE_TRANSFER,
         ];
-        if has_cameras {
-            channels.push(proto::iface::CAMERA);
-        }
         assert_eq!(agent.channels().await.unwrap(), channels);
 
         let cb = proto::ClipboardProxy::builder(&client)
@@ -340,27 +320,5 @@ mod tests {
             .unwrap();
         let err = ft.write(42, vec![0; 10]).await.unwrap_err();
         assert!(err.to_string().contains("NotFound"), "{err}");
-
-        if !has_cameras {
-            return;
-        }
-        // Formats are checked before any virtual camera is created.
-        let cam = proto::CameraProxy::builder(&client)
-            .cache_properties(zbus::proxy::CacheProperties::No)
-            .build()
-            .await
-            .unwrap();
-        let err = cam.add_camera(1, "none", vec![]).await.unwrap_err();
-        assert!(err.to_string().contains("InvalidArgument"), "{err}");
-        let err = cam
-            .add_camera(1, "odd", vec![(641, 480, 30, 1)])
-            .await
-            .unwrap_err();
-        assert!(err.to_string().contains("InvalidArgument"), "{err}");
-        let err = cam
-            .add_camera(1, "8k", vec![(7680, 4320, 30, 1)])
-            .await
-            .unwrap_err();
-        assert!(err.to_string().contains("InvalidArgument"), "{err}");
     }
 }

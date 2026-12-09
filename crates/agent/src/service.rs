@@ -425,8 +425,8 @@ pub fn install() -> Result<()> {
         if svc.is_null() {
             let e = std::io::Error::last_os_error();
             CloseServiceHandle(scm);
-            // Installed already: `install` again updates the rest (camera
-            // source, printer app).
+            // Installed already: `install` again updates the rest (printer
+            // app).
             if e.raw_os_error() != Some(windows_sys::Win32::Foundation::ERROR_SERVICE_EXISTS as i32)
             {
                 bail!("CreateService failed: {e}");
@@ -446,7 +446,7 @@ pub fn install() -> Result<()> {
             CloseServiceHandle(scm);
         }
     }
-    crate::camera::install();
+    remove_camera_leftovers();
     crate::printer::install();
     println!("service {SERVICE_NAME} installed, start it with: sc.exe start {SERVICE_NAME}");
     Ok(())
@@ -476,8 +476,33 @@ pub fn uninstall() -> Result<()> {
             bail!("DeleteService failed: {e}");
         }
     }
-    crate::camera::uninstall();
+    remove_camera_leftovers();
     crate::printer::uninstall();
     println!("service {SERVICE_NAME} removed (stop it first if it is running)");
     Ok(())
+}
+
+/// What agents before 0.5 left in the guest for the client cameras, which
+/// now come as USB devices of the host: the registration of their media
+/// source, `vcam_source.dll` (HKLM CLSIDs, as `regsvr32` made them), and
+/// the AppContainer profile of their decoder. `install` and `uninstall`
+/// remove them; nothing is there on a guest that never had them.
+fn remove_camera_leftovers() {
+    use windows_sys::Win32::Security::Isolation::DeleteAppContainerProfile;
+    use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RegDeleteTreeW};
+    const CLSIDS: [&str; 4] = [
+        "{6C6D2A4E-8F3B-4D1A-9E57-3B1F0A7C5D01}",
+        "{6C6D2A4E-8F3B-4D1A-9E57-3B1F0A7C5D02}",
+        "{6C6D2A4E-8F3B-4D1A-9E57-3B1F0A7C5D03}",
+        "{6C6D2A4E-8F3B-4D1A-9E57-3B1F0A7C5D04}",
+    ];
+    let mut removed = false;
+    for clsid in CLSIDS {
+        let key = wide(format!(r"Software\Classes\CLSID\{clsid}"));
+        removed |= unsafe { RegDeleteTreeW(HKEY_LOCAL_MACHINE, key.as_ptr()) } == 0;
+    }
+    unsafe { DeleteAppContainerProfile(wide("ameleo.display.agent.camera-decoder").as_ptr()) };
+    if removed {
+        println!("virtual camera source of a previous version unregistered");
+    }
 }

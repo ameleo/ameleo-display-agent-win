@@ -351,7 +351,6 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
- "vcam-shm",
  "windows",
  "windows-collections",
  "windows-core",
@@ -741,22 +740,6 @@ name = "valuable"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
-
-[[package]]
-name = "vcam-shm"
-version = "0.4.2"
-dependencies = [
- "windows-sys",
-]
-
-[[package]]
-name = "vcam-source"
-version = "0.4.2"
-dependencies = [
- "vcam-shm",
- "windows",
- "windows-core",
-]
 
 [[package]]
 name = "wasi"

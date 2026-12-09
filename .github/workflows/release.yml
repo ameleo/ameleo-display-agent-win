@@ -1,7 +1,6 @@
 name: Release
 
-# A tag v<version> builds the agent for Windows and publishes it in a GitHub release: the
-# agent and the camera source DLL.
+# A tag v<version> builds the agent for Windows and publishes it in a GitHub release.
 on:
   push:
     tags: ['v*']
@@ -24,17 +23,17 @@ jobs:
           $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME, workspace $version" }
           "VERSION=$version" >> $env:GITHUB_ENV
-      - name: Agent, camera source
+      - name: Agent
         # Static CRT: nothing to install in the guest.
         run: |
           $env:RUSTFLAGS = '-C target-feature=+crt-static'
-          cargo build --release --locked -p qdw-agent -p vcam-source --target-dir target\static
+          cargo build --release --locked -p qdw-agent --target-dir target\static
           if ($LASTEXITCODE) { throw 'cargo build failed' }
       - name: Archive
         run: |
           $name = "qdw-agent-win-$env:VERSION-x86_64-windows"
           New-Item -ItemType Directory $name | Out-Null
-          Copy-Item target\static\release\ameleo-display-agent.exe, target\static\release\vcam_source.dll $name
+          Copy-Item target\static\release\ameleo-display-agent.exe $name
           Copy-Item LICENSE, README.md, CHANGELOG.md $name
           Compress-Archive -Path $name -DestinationPath "$name.zip"
       - uses: actions/upload-artifact@v7

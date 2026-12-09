@@ -1,7 +1,7 @@
 # Security policy
 
 The agent runs as LocalSystem in the guest and handles the user's input, clipboard, files and
-cameras. Please report vulnerabilities privately through GitHub: on the repository page, open the
+print jobs. Please report vulnerabilities privately through GitHub: on the repository page, open the
 **Security** tab and choose **Report a vulnerability**. Do not open a public issue. If you cannot
 use GitHub, write to opensource@ameleo.fr.
 

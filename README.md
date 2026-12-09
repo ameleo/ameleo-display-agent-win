@@ -6,14 +6,13 @@ and one versioned D-Bus interface per feature, as defined by
 [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol).
 
 It provides the absolute mouse, the clipboard (text, images and files), the file transfer to
-Downloads, the client cameras and printers, the display effects, and the signed-in user's
+Downloads, the client printers, the display effects, and the signed-in user's
 consent before someone views or controls the session.
 
-It runs on Windows 10 (version 1703 or later) and Windows 11. The client cameras need Windows 11
-(build 22000 or later), and Media Foundation, which the N editions of Windows only have with the
-Media Feature Pack; without them, the agent runs without cameras. The client printers need the
-Print Support App package (`ameleo-display-agent-print.msix`), which needs Windows 11 too; without
-it, the agent runs without printers.
+It runs on Windows 10 (version 1703 or later) and Windows 11. The client printers need the Print
+Support App package (`ameleo-display-agent-print.msix`), which needs Windows 11 (build 22000 or
+later); without it, the agent runs without printers. The client cameras are not the agent's: the
+host redirects them as USB devices, which Windows drives as ordinary webcams.
 
 ## QEMU setup
 
@@ -34,8 +33,6 @@ port and the agent waits for one, retrying every 5 seconds.
 | Crate | Role |
 |---|---|
 | `crates/agent` | `ameleo-display-agent.exe`: the Windows service and the session agent |
-| `crates/vcam-shm` | The shared memory between the agent and the virtual camera source |
-| `crates/vcam-source` | `vcam_source.dll`: the virtual camera media source, loaded by Frame Server |
 
 The modules of `crates/agent/src`, by feature:
 
@@ -47,7 +44,6 @@ The modules of `crates/agent/src`, by feature:
 | `clipboard/` | The clipboard formats and their conversions |
 | `file_clipboard/` | The clipboard of files: file lists, the virtual file data object and its helper process |
 | `feature`, `filexfer` | The features with their own interfaces; files sent from the host and saved in Downloads |
-| `camera/` | Client cameras: virtual cameras, and the H.264 decoder in its sandbox |
 | `printer/` | Client printers: the link with the Print Support App, jobs, PrintTickets and XPS |
 | `consent` | The user's consent: the request dialog, the corner panel and the band around the screens |
 | `user`, `win` | User session and Win32 helpers |
@@ -58,14 +54,13 @@ On Windows, with stable Rust:
 
 ```
 $env:RUSTFLAGS = '-C target-feature=+crt-static'
-cargo build --release -p qdw-agent -p vcam-source --target-dir target\static
+cargo build --release -p qdw-agent --target-dir target\static
 ```
 
 With the static C runtime, nothing else needs to be installed in the guest. Each release on the
-[releases page](https://github.com/ameleo/qdw-agent-win/releases) provides these
-files, already built, in a zip: the agent and `vcam_source.dll`. Copy them to a directory of the
-guest that the LocalService account can read. The Print Support App package is not in the zip: it
-is distributed apart.
+[releases page](https://github.com/ameleo/qdw-agent-win/releases) provides the
+agent, already built, in a zip. The Print Support App package is not in the zip: it is distributed
+apart.
 
 ## Installing in the guest
 
@@ -77,9 +72,9 @@ ameleo-display-agent.exe install
 sc.exe start ameleo-display-agent
 ```
 
-When `vcam_source.dll`, the virtual camera media source, is next to the executable, `install`
-also registers it; `regsvr32 vcam_source.dll` does the same by hand. The Frame Server service
-loads this DLL, so keep both files in a directory that LocalService can read.
+`install` also removes what versions before 0.5 registered for the client cameras: the virtual
+camera source, `vcam_source.dll`, and the AppContainer profile of its decoder. The DLL itself may
+then be deleted.
 
 When `ameleo-display-agent-print.msix`, the Print Support App of the client printers, is next to
 the executable, `install` also installs it. It trusts `ameleo-display-agent-print.cer`, which
@@ -114,7 +109,6 @@ Logging never blocks the agent: if the writer falls behind, lines are dropped.
 | Variable | Default | Effect |
 |---|---|---|
 | `AMELEO_DISPLAY_AGENT_LOG` | `info` | The `tracing` filter, such as `debug` or `debug,ameleo_display_agent::ifaces=trace` (to see pointer events) |
-| `AMELEO_DISPLAY_AGENT_CAMERA_BUFFER` | `3` | The number of frames the virtual camera buffers (1 to 4). It absorbs about that many frame periods of jitter, and adds as much latency |
 
 ## How the agent implements the protocol
 
@@ -149,38 +143,6 @@ Files are exchanged the MS-RDPECLIP way (`FileClipboard1`, `Host.FileClipboard1`
   object owned by another account, so the object lives in
   `ameleo-display-agent.exe clipboard-helper`, which the session agent starts as the logged on
   user and talks to over two pipes. It reads ahead, so a large paste streams.
-
-### Cameras
-
-Each client camera becomes a Windows 11 virtual camera (build 22000 or later), which every app
-can use. The camera profile that Windows apps use limits the rate to 30 fps.
-
-Frame Server loads `vcam_source.dll` (as LocalService), which serves NV12 frames in the announced
-formats. The agent decodes the H.264 stream with the Media Foundation decoder and passes the
-pictures to the source through shared memory (`Global\ameleo-display-agent-vcam-<slot>`, a ring
-of 6 frames). The source plays them at the camera rate, a few frames behind
-(`AMELEO_DISPLAY_AGENT_CAMERA_BUFFER`), so that late frames and bursts, caused by network jitter
-or a slow key frame decode, are not visible.
-
-Camera controls appear as the KS VideoProcAmp and CameraControl property sets of the virtual
-camera (the manual and auto flags are swapped between the two sets). Users can change them from
-the Windows camera settings, the Camera app, or any app that uses `IAMVideoProcAmp` or
-`IAMCameraControl`. Iris, saturation, sharpness, gamma and gain have no MS-RDPECAM equivalent.
-
-The stream comes from the client unchanged, so the decoder does not run in the session agent
-(SYSTEM): each camera has its own `ameleo-display-agent.exe camera-decoder` process, in an
-AppContainer without capabilities (low integrity, no privileges, no network), in a job (no
-child process, 1 GB of memory, no access to the clipboard or to other windows) and with
-Microsoft-signed DLLs only. The agent checks every picture's size and copies it into the shared
-memory itself; it kills a decoder that crashes, hangs or breaks the protocol, and starts another
-one at most once per second.
-
-To update `vcam_source.dll` while Frame Server has it loaded, rename the old file (Windows allows
-this for a loaded DLL), copy the new one, then restart Frame Server
-(`Restart-Service FrameServer -Force`) so that it loads the new file.
-
-`ameleo-display-agent.exe camera-test [--h264]`, run elevated, shows a test pattern camera
-without a host. With `--h264`, the pattern also goes through the encoder and the decoder.
 
 ### Printers
 
@@ -251,7 +213,7 @@ the temp directory.
 | Maximum clipboard size | `Clipboard1.MaxSize` property |
 | Disabling wallpaper, font smoothing and animations, kept across reboots and applied again at logon | Same |
 | File transfer to Downloads, `name (n).ext`, disk space check, refused when locked, opens Explorer | Same, with flow control through method replies |
-| Reset when the client disconnects | `Agent1.Reset()`, done implicitly on every new session; it releases the buttons left down and the host clipboard, aborts the file transfers, removes the client cameras and printers, and locks the session; stopping the agent removes them too, and `uninstall` the cameras |
+| Reset when the client disconnects | `Agent1.Reset()`, done implicitly on every new session; it releases the buttons left down and the host clipboard, aborts the file transfers, removes the client printers, and locks the session; stopping the agent removes them too |
 | The service restarts the agent after a crash or a console change | Same |
 | Monitor configuration (`SetDisplayConfig`) | **Left out on purpose**: the layout belongs to the display driver |
 | Color depth | Left out (meaningless on a virtual GPU) |
