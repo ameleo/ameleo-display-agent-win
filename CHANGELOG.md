@@ -3,7 +3,11 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
-## Unreleased
+## 0.5.0 — 2026-12-09
+
+The client drives and cameras are removed: the drives for the guest's security, the cameras
+because the host now redirects them as USB devices. The repository and the crate are renamed. The
+release archive holds the agent alone.
 
 ### Changed
 
