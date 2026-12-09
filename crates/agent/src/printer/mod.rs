@@ -6,7 +6,7 @@
 //! separate MSIX package ([`proto::print_link::PACKAGE_FAMILY_NAME`]), on
 //! the inbox Microsoft Virtual Print Class Driver: no third-party driver,
 //! so they work under Windows protected print. Their URI,
-//! `ameleo-display-agent:<slot>`, tells the app's tasks which client
+//! `qdw-agent:<slot>`, tells the app's tasks which client
 //! printer a job or a capabilities request is for. The agent and the app
 //! talk over the pipe of [`proto::print_link`] (see [`link_server`]).
 //!
@@ -672,13 +672,13 @@ mod tests {
         );
         assert_eq!(printers.free_slot(), Some(2));
         assert_eq!(
-            printers.by_uri("ameleo-display-agent:0"),
+            printers.by_uri("qdw-agent:0"),
             Some((5, "a (redirected)".into()))
         );
-        assert_eq!(printers.by_uri("ameleo-display-agent:1"), None);
+        assert_eq!(printers.by_uri("qdw-agent:1"), None);
         assert_eq!(
             printers
-                .driver_of("ameleo-display-agent:0")
+                .driver_of("qdw-agent:0")
                 .map(|d| d.capabilities)
                 .as_deref(),
             Some("<pc/>")
@@ -719,7 +719,7 @@ mod tests {
     #[test]
     fn session_end_parks_the_printers() {
         let printers = Arc::new(Printers::default());
-        let name = "ameleo-display-agent test printer that does not exist (redirected)".to_string();
+        let name = "qdw-agent test printer that does not exist (redirected)".to_string();
         printers.map.lock().unwrap().insert(
             5,
             Live {

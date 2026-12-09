@@ -4,7 +4,7 @@
 //!
 //! The session agent is SYSTEM, and Explorer (the user) reads the file
 //! list from a data object of a SYSTEM process, then silently gives up on
-//! its contents. So the data object lives in `ameleo-display-agent
+//! its contents. So the data object lives in `qdw-agent
 //! clipboard-helper`, started as the logged on user in the session (like
 //! rdpclip), which talks to the session agent over two anonymous pipes
 //! (its stdin and stdout):
@@ -506,7 +506,7 @@ impl Calls {
     }
 }
 
-/// `ameleo-display-agent clipboard-helper`: runs the virtual file data object
+/// `qdw-agent clipboard-helper`: runs the virtual file data object
 /// for the session agent. Exits when the session agent closes the pipe.
 pub fn run_helper() -> anyhow::Result<()> {
     use windows_sys::Win32::System::Console::{GetStdHandle, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE};

@@ -403,7 +403,7 @@ mod tests {
     fn only_packages_under_windows_apps() {
         let root = program_files().unwrap();
         let installed =
-            format!(r"{root}\WindowsApps\Ameleo.DisplayAgent.Printers_0.1.0.0_x64__8ndmhckkynd76");
+            format!(r"{root}\WindowsApps\Ameleo.QdwAgent.Printers_0.1.0.0_x64__8ndmhckkynd76");
         assert!(installed_package(&installed));
         assert!(installed_package(&installed.to_uppercase()));
         assert!(!installed_package(r"C:\Users\someone\dev\print-app"));

@@ -8,7 +8,7 @@ description = "Windows guest agent for QEMU D-Bus displays: peer-to-peer D-Bus o
 
 # The program keeps the name agents are installed under (its service, its files).
 [[bin]]
-name = "ameleo-display-agent"
+name = "qdw-agent"
 path = "src/main.rs"
 
 [dependencies]

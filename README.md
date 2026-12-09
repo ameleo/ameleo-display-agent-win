@@ -10,7 +10,7 @@ Downloads, the client printers, the display effects, and the signed-in user's
 consent before someone views or controls the session.
 
 It runs on Windows 10 (version 1703 or later) and Windows 11. The client printers need the Print
-Support App package (`ameleo-display-agent-print.msix`), which needs Windows 11 (build 22000 or
+Support App package (`qdw-agent-print.msix`), which needs Windows 11 (build 22000 or
 later); without it, the agent runs without printers. The client cameras are not the agent's: the
 host redirects them as USB devices, which Windows drives as ordinary webcams.
 
@@ -32,7 +32,7 @@ port and the agent waits for one, retrying every 5 seconds.
 
 | Crate | Role |
 |---|---|
-| `crates/agent` | `ameleo-display-agent.exe`: the Windows service and the session agent |
+| `crates/agent` | `qdw-agent.exe`: the Windows service and the session agent |
 
 The modules of `crates/agent/src`, by feature:
 
@@ -68,16 +68,23 @@ From an elevated prompt (in PowerShell, type `sc.exe`, because `sc` is an alias 
 `Set-Content`):
 
 ```
-ameleo-display-agent.exe install
-sc.exe start ameleo-display-agent
+qdw-agent.exe install
+sc.exe start qdw-agent
 ```
 
-`install` also removes what versions before 0.5 registered for the client cameras: the virtual
-camera source, `vcam_source.dll`, and the AppContainer profile of its decoder. The DLL itself may
-then be deleted.
+`install` and `uninstall` also remove what earlier versions left in the guest:
 
-When `ameleo-display-agent-print.msix`, the Print Support App of the client printers, is next to
-the executable, `install` also installs it. It trusts `ameleo-display-agent-print.cer`, which
+* Before 0.6, the agent was `ameleo-display-agent.exe`. Its service, `ameleo-display-agent`, is
+  stopped and deleted (it holds the port), its Print Support App package
+  (`Ameleo.DisplayAgent.Printers`) is removed for all users with its virtual printers, and the
+  display effects saved under `HKLM\SOFTWARE\ameleo-display-agent` move to
+  `HKLM\SOFTWARE\qdw-agent`. The old files (`ameleo-display-agent.exe`, the old `.msix` and
+  `.cer`, `C:\ProgramData\ameleo-display-agent`) may then be deleted.
+* Before 0.5, the agent made the client cameras: the registration of the virtual camera source,
+  `vcam_source.dll`, and the AppContainer profile of its decoder go. The DLL may then be deleted.
+
+When `qdw-agent-print.msix`, the Print Support App of the client printers, is next to
+the executable, `install` also installs it. It trusts `qdw-agent-print.cer`, which
 must also be next to the executable, in `LocalMachine\TrustedPeople`, provisions the package for
 all users (each user gets it at their next logon), and adds it for the user running `install`.
 Running `install` again with a newer package updates it. `uninstall` removes the package for all
@@ -86,29 +93,29 @@ users.
 If spice-vdagent (the `spice-agent` service) is installed, stop and disable it: both agents
 would try to own the clipboard.
 
-The service runs as LocalSystem and starts `ameleo-display-agent.exe session` as SYSTEM in the
+The service runs as LocalSystem and starts `qdw-agent.exe session` as SYSTEM in the
 active console session. It restarts the session agent when it crashes and when the console moves
 to another session.
 
 ### Debugging
 
-`ameleo-display-agent.exe console` runs the session agent in the foreground and writes its logs
+`qdw-agent.exe console` runs the session agent in the foreground and writes its logs
 to stderr. Stop the service first, because only one process can open the port. The console mode
 must run elevated, because the vioserial port is not open to regular users (the error is
 `Access denied (os error 5)`). Without SYSTEM rights, it cannot follow the logon screen and the
 UAC secure desktop.
 
 ```powershell
-$env:AMELEO_DISPLAY_AGENT_LOG = "debug"
-ameleo-display-agent.exe console 2> agent.log
+$env:QDW_AGENT_LOG = "debug"
+qdw-agent.exe console 2> agent.log
 ```
 
-The service writes its logs to `C:\ProgramData\ameleo-display-agent\ameleo-display-agent-*.log`.
+The service writes its logs to `C:\ProgramData\qdw-agent\qdw-agent-*.log`.
 Logging never blocks the agent: if the writer falls behind, lines are dropped.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `AMELEO_DISPLAY_AGENT_LOG` | `info` | The `tracing` filter, such as `debug` or `debug,ameleo_display_agent::ifaces=trace` (to see pointer events) |
+| `QDW_AGENT_LOG` | `info` | The `tracing` filter, such as `debug` or `debug,qdw_agent::ifaces=trace` (to see pointer events) |
 
 ## How the agent implements the protocol
 
@@ -141,7 +148,7 @@ Files are exchanged the MS-RDPECLIP way (`FileClipboard1`, `Host.FileClipboard1`
 * A file list from the host becomes a data object of virtual files (`FileGroupDescriptorW` and
   `FileContents`), which Explorer pastes from. Explorer gives up on the contents of a data
   object owned by another account, so the object lives in
-  `ameleo-display-agent.exe clipboard-helper`, which the session agent starts as the logged on
+  `qdw-agent.exe clipboard-helper`, which the session agent starts as the logged on
   user and talks to over two pipes. It reads ahead, so a large paste streams.
 
 ### Printers
@@ -151,7 +158,7 @@ App, an MSIX package based on the inbox **Microsoft Virtual Print Class Driver**
 driver and no IPP are involved: the printers work with Windows protected print and show its
 badge in Settings. The app is a separate program, not part of this repository; without it, the
 agent has no client printers. The agent and the app talk over the named pipe
-`\\.\pipe\ameleo-display-agent-print`, with the `print_link` module of the protocol.
+`\\.\pipe\qdw-agent-print`, with the `print_link` module of the protocol.
 
 * **Installation.** Windows only installs virtual printers for the calling user, and it refuses
   requests from the agent (SYSTEM), even when the agent impersonates the user. The app therefore
@@ -159,7 +166,7 @@ agent has no client printers. The agent and the app talk over the named pipe
   its user on the agent's request. Printers for a user who has not logged on yet are installed
   when the app connects. Each time the app connects, the agent brings the user's virtual
   printers in line with its own list.
-* **Printer identity.** The URI of a virtual printer is `ameleo-display-agent:<slot>`. The app's
+* **Printer identity.** The URI of a virtual printer is `qdw-agent:<slot>`. The app's
   tasks pass it to the agent with each request.
 * **Options and preferences.** The agent gives the app the client driver's PrintCapabilities and
   default PrintTicket, from which the app builds the printer's capabilities. The printing
@@ -169,7 +176,7 @@ agent has no client printers. The agent and the app talk over the named pipe
   the ticket for the client driver into the document (`Metadata/Job_PT.xml`) and sends the job to
   the host in chunks, up to 1 GB.
 * **Security.** The pipe only accepts processes of the app's package
-  (`Ameleo.DisplayAgent.Printers_8ndmhckkynd76`) when that package is installed under
+  (`Ameleo.QdwAgent.Printers_8ndmhckkynd76`) when that package is installed under
   `%ProgramFiles%\WindowsApps`, so from a package signed by a trusted certificate: a family name
   alone proves nothing, since a package registered from a folder in developer mode can claim any.
   Apart from the capabilities requests, the process must also run in the agent's session.
@@ -195,7 +202,7 @@ Before someone views or controls the session, the host asks the signed-in user
   consent.
 
 The windows belong to the session agent (SYSTEM), so that User Interface Privilege Isolation
-keeps the user's programs from clicking them. `cargo test -p ameleo-display-agent
+keeps the user's programs from clicking them. `cargo test -p qdw-agent
 consent::tests::preview -- --ignored` shows them on the desktop and saves pictures of them in
 the temp directory.
 

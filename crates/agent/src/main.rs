@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! ameleo-display-agent: Windows guest agent speaking peer-to-peer D-Bus over the
+//! qdw-agent: Windows guest agent speaking peer-to-peer D-Bus over the
 //! virtio-serial port `fr.ameleo.agent.0`.
 //!
 //! ```text
-//! ameleo-display-agent install     register the Windows service
-//! ameleo-display-agent uninstall   remove it
-//! ameleo-display-agent service     service entry point (started by the SCM)
-//! ameleo-display-agent session     session agent (started by the service)
-//! ameleo-display-agent console     session agent in the foreground, logs on stderr
-//! ameleo-display-agent clipboard-helper
+//! qdw-agent install     register the Windows service
+//! qdw-agent uninstall   remove it
+//! qdw-agent service     service entry point (started by the SCM)
+//! qdw-agent session     session agent (started by the service)
+//! qdw-agent console     session agent in the foreground, logs on stderr
+//! qdw-agent clipboard-helper
 //!                                  clipboard of files, as the user (started by the
 //!                                  session agent)
 //! ```
@@ -32,6 +32,8 @@ mod filexfer;
 mod host;
 #[cfg(windows)]
 mod ifaces;
+#[cfg(windows)]
+mod previous;
 #[cfg(windows)]
 mod printer;
 #[cfg(windows)]
@@ -60,7 +62,7 @@ fn main() -> anyhow::Result<()> {
             file_clipboard::helper::run_helper()
         }
         _ => {
-            eprintln!("usage: ameleo-display-agent install|uninstall|service|session|console");
+            eprintln!("usage: qdw-agent install|uninstall|service|session|console");
             std::process::exit(2);
         }
     }
@@ -68,7 +70,7 @@ fn main() -> anyhow::Result<()> {
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("ameleo-display-agent only runs on Windows");
+    eprintln!("qdw-agent only runs on Windows");
     std::process::exit(1);
 }
 
@@ -78,8 +80,8 @@ fn main() {
 fn init_logging(role: &str, stderr: bool) -> tracing_appender::non_blocking::WorkerGuard {
     use tracing_appender::non_blocking::NonBlockingBuilder;
     use tracing_subscriber::EnvFilter;
-    let filter = EnvFilter::try_from_env("AMELEO_DISPLAY_AGENT_LOG")
-        .unwrap_or_else(|_| EnvFilter::new("info"));
+    let filter =
+        EnvFilter::try_from_env("QDW_AGENT_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
     // Logs go through a background thread and are dropped when it lags: a
     // log line must never block the agent. A console in QuickEdit mode
     // stops every write while text is selected, and the clipboard threads,
@@ -94,7 +96,7 @@ fn init_logging(role: &str, stderr: bool) -> tracing_appender::non_blocking::Wor
             .init();
         return guard;
     }
-    let path = log_dir().join(format!("ameleo-display-agent-{role}.log"));
+    let path = log_dir().join(format!("qdw-agent-{role}.log"));
     // The user's temp directory when ProgramData is not writable.
     let open = |p: &std::path::Path| {
         std::fs::OpenOptions::new()
@@ -102,8 +104,8 @@ fn init_logging(role: &str, stderr: bool) -> tracing_appender::non_blocking::Wor
             .append(true)
             .open(p)
     };
-    let file = open(&path)
-        .or_else(|_| open(&std::env::temp_dir().join(format!("ameleo-display-agent-{role}.log"))));
+    let file =
+        open(&path).or_else(|_| open(&std::env::temp_dir().join(format!("qdw-agent-{role}.log"))));
     let (writer, guard) = match file {
         Ok(file) => builder().finish(Box::new(file) as Box<dyn std::io::Write + Send>),
         Err(_) => builder().finish(Box::new(std::io::stderr()) as Box<dyn std::io::Write + Send>),
@@ -125,7 +127,7 @@ fn log_panics() {
         let thread = std::thread::current();
         let line = format!("panic in thread {}: {info}", thread.name().unwrap_or("?"));
         tracing::error!("{line}");
-        let path = log_dir().join("ameleo-display-agent-panic.log");
+        let path = log_dir().join("qdw-agent-panic.log");
         if let Ok(mut f) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -138,14 +140,14 @@ fn log_panics() {
     }));
 }
 
-/// `%ProgramData%\ameleo-display-agent`: readable by administrators. The temp
+/// `%ProgramData%\qdw-agent`: readable by administrators. The temp
 /// directory of SYSTEM (`C:\Windows\SystemTemp` on Windows 11) is not.
 #[cfg(windows)]
 fn log_dir() -> std::path::PathBuf {
     let dir = std::env::var_os("ProgramData")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| r"C:\ProgramData".into())
-        .join("ameleo-display-agent");
+        .join("qdw-agent");
     match std::fs::create_dir_all(&dir) {
         Ok(()) => dir,
         Err(_) => std::env::temp_dir(),
@@ -176,10 +178,7 @@ fn run_session(role: &str, stderr: bool) -> anyhow::Result<()> {
     };
     let _log = init_logging(role, stderr);
     log_panics();
-    tracing::info!(
-        "ameleo-display-agent {} starting ({role})",
-        env!("CARGO_PKG_VERSION")
-    );
+    tracing::info!("qdw-agent {} starting ({role})", env!("CARGO_PKG_VERSION"));
     // Physical pixels everywhere, the pointer mapping depends on it.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     service::watch_stop_event();

@@ -12,7 +12,7 @@ repository = "https://github.com/ameleo/qdw-agent-win"
 
 [workspace.dependencies]
 # The D-Bus contract, imported as `proto`.
-proto = { package = "qdw-agent-protocol", git = "https://github.com/ameleo/qdw-agent-protocol", tag = "v0.4.1" }
+proto = { package = "qdw-agent-protocol", git = "https://github.com/ameleo/qdw-agent-protocol", tag = "v0.6.0" }
 zbus = { version = "6", default-features = false, features = ["p2p", "proxy", "service"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "net", "sync", "time"] }
 anyhow = "1"

@@ -25,8 +25,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use crate::user::Impersonation;
 use crate::win::{from_wide, wide};
 
-pub const REGISTRY_KEY: &str = r"SOFTWARE\ameleo-display-agent";
-const MASK_VALUE: &str = "DisplaySettingMask";
+pub const REGISTRY_KEY: &str = r"SOFTWARE\qdw-agent";
+pub const MASK_VALUE: &str = "DisplaySettingMask";
 
 const NO_WALLPAPER: u32 = 1 << 0;
 const NO_FONT_SMOOTHING: u32 = 1 << 1;
@@ -47,7 +47,7 @@ impl Effects {
             | (self.no_animation as u32 * NO_ANIMATION)
     }
 
-    fn from_mask(m: u32) -> Self {
+    pub fn from_mask(m: u32) -> Self {
         Self {
             no_wallpaper: m & NO_WALLPAPER != 0,
             no_font_smoothing: m & NO_FONT_SMOOTHING != 0,

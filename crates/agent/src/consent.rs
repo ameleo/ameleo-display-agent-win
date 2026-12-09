@@ -1324,7 +1324,7 @@ mod tests {
 
     /// Shows the request and the indicators on this desktop, and saves
     /// pictures of them in the temp directory (`consent-*.png`), to check
-    /// their look: `cargo test -p ameleo-display-agent consent::tests::preview
+    /// their look: `cargo test -p qdw-agent consent::tests::preview
     /// -- --ignored`.
     #[test]
     #[ignore = "shows windows on the desktop"]

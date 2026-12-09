@@ -33,7 +33,7 @@ jobs:
         run: |
           $name = "qdw-agent-win-$env:VERSION-x86_64-windows"
           New-Item -ItemType Directory $name | Out-Null
-          Copy-Item target\static\release\ameleo-display-agent.exe $name
+          Copy-Item target\static\release\qdw-agent.exe $name
           Copy-Item LICENSE, README.md, CHANGELOG.md $name
           Compress-Archive -Path $name -DestinationPath "$name.zip"
       - uses: actions/upload-artifact@v7

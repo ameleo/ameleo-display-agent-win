@@ -3,6 +3,22 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
+## Unreleased
+
+### Changed
+
+- What is installed takes the name qdw-agent too: the program is `qdw-agent.exe`, the service
+  `qdw-agent` ("QDW Agent"), the logs `C:\ProgramData\qdw-agent\qdw-agent-*.log`, the log filter
+  `QDW_AGENT_LOG`, the registry key `HKLM\SOFTWARE\qdw-agent`. The Print Support App package is
+  `qdw-agent-print.msix` (`Ameleo.QdwAgent.Printers`), its pipe `\\.\pipe\qdw-agent-print` and
+  the URI scheme of the virtual printers `qdw-agent`, from
+  [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.6.0: this agent needs the
+  app of the same names.
+- `install` removes an agent of a previous version: it stops and deletes the
+  `ameleo-display-agent` service, removes the `Ameleo.DisplayAgent.Printers` package with its
+  virtual printers, and moves the saved display effects to the new registry key. `uninstall`
+  does the same.
+
 ## 0.5.0 — 2026-12-09
 
 The client drives and cameras are removed: the drives for the guest's security, the cameras

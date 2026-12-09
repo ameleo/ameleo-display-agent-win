@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! `install` / `uninstall`: the Print Support App package
-//! (`ameleo-display-agent-print.msix`, next to the executable; the app is
+//! (`qdw-agent-print.msix`, next to the executable; the app is
 //! a separate program).
 //!
-//! - Its signing certificate (`ameleo-display-agent-print.cer`, next to it) is
+//! - Its signing certificate (`qdw-agent-print.cer`, next to it) is
 //!   trusted: `LocalMachine\TrustedPeople`.
 //! - The package is staged and provisioned for all users (each one gets it
 //!   at their next logon), and added for the user running `install` (at
@@ -31,8 +31,8 @@ use windows_sys::Win32::Security::Cryptography::{
 
 use crate::win::wide;
 
-pub const MSIX: &str = "ameleo-display-agent-print.msix";
-const CERTIFICATE: &str = "ameleo-display-agent-print.cer";
+pub const MSIX: &str = "qdw-agent-print.msix";
+const CERTIFICATE: &str = "qdw-agent-print.cer";
 
 fn deployed(what: &str, r: windows_core::Result<DeploymentResult>) -> Result<()> {
     let r = r.with_context(|| what.to_string())?;
@@ -123,9 +123,15 @@ pub fn install() -> Result<Option<std::path::PathBuf>> {
 
 /// `uninstall`: the package for all users, if installed.
 pub fn uninstall() -> Result<bool> {
+    uninstall_family(PACKAGE_FAMILY_NAME)
+}
+
+/// The packages of `family` for all users, if installed; their virtual
+/// printers go with them.
+pub fn uninstall_family(family: &str) -> Result<bool> {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     let pm = PackageManager::new()?;
-    let family = HSTRING::from(PACKAGE_FAMILY_NAME);
+    let family = HSTRING::from(family);
     let packages: Vec<_> = pm
         .FindPackagesByPackageFamilyName(&family)?
         .into_iter()

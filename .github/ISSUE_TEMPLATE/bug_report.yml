@@ -13,12 +13,12 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: ameleo-display-agent version or commit, Windows version and build, QEMU version and the agent port options, the host that drives the agent and its client.
+      description: qdw-agent version or commit, Windows version and build, QEMU version and the agent port options, the host that drives the agent and its client.
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
       label: Logs
-      description: The agent log (C:\ProgramData\ameleo-display-agent\ameleo-display-agent-*.log, or ameleo-display-agent.exe console with AMELEO_DISPLAY_AGENT_LOG=debug).
+      description: The agent log (C:\ProgramData\qdw-agent\qdw-agent-*.log, or qdw-agent.exe console with QDW_AGENT_LOG=debug).
       render: text

@@ -39,11 +39,11 @@ use windows_sys::core::PWSTR;
 
 use crate::win::{Event, OwnedHandle, wide};
 
-pub const SERVICE_NAME: &str = "ameleo-display-agent";
-const DISPLAY_NAME: &str = "Ameleo Display Agent";
+pub const SERVICE_NAME: &str = "qdw-agent";
+const DISPLAY_NAME: &str = "QDW Agent";
 const DESCRIPTION: &str = "Guest agent for QEMU D-Bus displays.";
 /// Signaled by the service to stop the session agent.
-pub const STOP_EVENT: &str = r"Global\ameleo-display-agent-stop";
+pub const STOP_EVENT: &str = r"Global\qdw-agent-stop";
 
 /// The session agent removes what it added to the guest before exiting.
 const AGENT_STOP_TIMEOUT_MS: u32 = 10_000;
@@ -395,6 +395,8 @@ pub fn watch_console_close() {
 }
 
 pub fn install() -> Result<()> {
+    // An agent of a previous version holds the port: it goes first.
+    crate::previous::remove();
     unsafe {
         let scm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_ALL_ACCESS);
         if scm.is_null() {
@@ -446,7 +448,6 @@ pub fn install() -> Result<()> {
             CloseServiceHandle(scm);
         }
     }
-    remove_camera_leftovers();
     crate::printer::install();
     println!("service {SERVICE_NAME} installed, start it with: sc.exe start {SERVICE_NAME}");
     Ok(())
@@ -476,33 +477,8 @@ pub fn uninstall() -> Result<()> {
             bail!("DeleteService failed: {e}");
         }
     }
-    remove_camera_leftovers();
     crate::printer::uninstall();
+    crate::previous::remove();
     println!("service {SERVICE_NAME} removed (stop it first if it is running)");
     Ok(())
-}
-
-/// What agents before 0.5 left in the guest for the client cameras, which
-/// now come as USB devices of the host: the registration of their media
-/// source, `vcam_source.dll` (HKLM CLSIDs, as `regsvr32` made them), and
-/// the AppContainer profile of their decoder. `install` and `uninstall`
-/// remove them; nothing is there on a guest that never had them.
-fn remove_camera_leftovers() {
-    use windows_sys::Win32::Security::Isolation::DeleteAppContainerProfile;
-    use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RegDeleteTreeW};
-    const CLSIDS: [&str; 4] = [
-        "{6C6D2A4E-8F3B-4D1A-9E57-3B1F0A7C5D01}",
-        "{6C6D2A4E-8F3B-4D1A-9E57-3B1F0A7C5D02}",
-        "{6C6D2A4E-8F3B-4D1A-9E57-3B1F0A7C5D03}",
-        "{6C6D2A4E-8F3B-4D1A-9E57-3B1F0A7C5D04}",
-    ];
-    let mut removed = false;
-    for clsid in CLSIDS {
-        let key = wide(format!(r"Software\Classes\CLSID\{clsid}"));
-        removed |= unsafe { RegDeleteTreeW(HKEY_LOCAL_MACHINE, key.as_ptr()) } == 0;
-    }
-    unsafe { DeleteAppContainerProfile(wide("ameleo.display.agent.camera-decoder").as_ptr()) };
-    if removed {
-        println!("virtual camera source of a previous version unregistered");
-    }
 }
