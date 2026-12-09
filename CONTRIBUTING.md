@@ -29,7 +29,7 @@ New source files start with this line:
 ```
 
 Changes to a D-Bus interface go to
-[ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol) first.
+[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) first.
 
 ## Commits and pull requests
 
@@ -42,7 +42,7 @@ Changes to a D-Bus interface go to
 
 Commit messages follow the usual Git conventions:
 
-- A subject line of about 50 characters, in the imperative mood ("Add a camera control",
+- A subject line of about 50 characters, in the imperative mood ("Add a printer option",
   "Fix the file list size"), without a trailing period.
 - A blank line, then a body wrapped at 72 characters that explains why the change is needed and
   what it does.
