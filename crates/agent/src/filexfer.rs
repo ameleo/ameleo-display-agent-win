@@ -128,7 +128,7 @@ impl Drop for Task {
 
 /// Marks an open file for deletion when its last handle closes.
 fn delete_on_close(file: &File) -> std::io::Result<()> {
-    let info = FILE_DISPOSITION_INFO { DeleteFile: true };
+    let info = FILE_DISPOSITION_INFO { DeleteFile: 1 };
     let ok = unsafe {
         SetFileInformationByHandle(
             file.as_raw_handle(),

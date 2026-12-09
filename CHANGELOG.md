@@ -3,6 +3,13 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
+## Unreleased
+
+### Changed
+
+- windows-rs 0.101 (`windows`, `windows-core`, `windows-collections`, `windows-sys`), the whole
+  family at once.
+
 ## 0.6.0 — 2026-12-09
 
 What is installed takes the name qdw-agent, like the repository: `qdw-agent.exe`, the

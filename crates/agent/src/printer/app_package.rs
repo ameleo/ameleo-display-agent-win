@@ -38,7 +38,11 @@ fn deployed(what: &str, r: windows_core::Result<DeploymentResult>) -> Result<()>
     let r = r.with_context(|| what.to_string())?;
     let code = r.ExtendedErrorCode()?;
     if code.is_err() {
-        bail!("{what}: {} ({:#010x})", r.ErrorText()?, code.0);
+        bail!(
+            "{what}: {} ({:#010x})",
+            r.ErrorText()?.to_string_lossy(),
+            code.0
+        );
     }
     Ok(())
 }
@@ -143,7 +147,7 @@ pub fn uninstall_family(family: &str) -> Result<bool> {
     for p in &packages {
         let name = p.Id()?.FullName()?;
         deployed(
-            &format!("removing {name}"),
+            &format!("removing {}", name.to_string_lossy()),
             pm.RemovePackageWithOptionsAsync(&name, RemovalOptions::RemoveForAllUsers)
                 .and_then(|op| op.join()),
         )?;

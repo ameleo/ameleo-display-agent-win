@@ -376,6 +376,15 @@ fn run(rx: std_mpsc::Receiver<OleCmd>, wake: &Event, host: HostLink) {
     }
 }
 
+/// The formats a data object offers. A FORMATETC holds a raw pointer, to a
+/// target device, which makes it neither Send nor Sync; ours are all null
+/// (no target device), so the list may go to any thread.
+struct Offered(Vec<FORMATETC>);
+
+// SAFETY: every `ptd` of the list is null, see above.
+unsafe impl Send for Offered {}
+unsafe impl Sync for Offered {}
+
 /// The host file list for one grab, fetched once.
 struct HostList {
     blob: Vec<u8>,
@@ -391,7 +400,7 @@ struct DataObject {
     host_mimes: Vec<String>,
     formats: Formats,
     /// Every format offered (FORMATETC list for EnumFormatEtc).
-    offered: Vec<FORMATETC>,
+    offered: Offered,
     lock_id: u32,
     /// [`LOCK_NONE`], [`LOCK_PENDING`] or [`LOCK_HELD`].
     locked: AtomicU8,
@@ -422,7 +431,7 @@ impl DataObject {
             serial,
             host_mimes: mimes.to_vec(),
             formats,
-            offered,
+            offered: Offered(offered),
             lock_id,
             locked: AtomicU8::new(LOCK_NONE),
             in_operation: AtomicBool::new(false),
@@ -503,7 +512,7 @@ impl DataObject {
         if f.dwAspect != DVASPECT_CONTENT.0 {
             return DV_E_FORMATETC;
         }
-        match self.offered.iter().find(|o| o.cfFormat == f.cfFormat) {
+        match self.offered.0.iter().find(|o| o.cfFormat == f.cfFormat) {
             None => DV_E_FORMATETC,
             Some(o) if o.tymed & f.tymed == 0 => DV_E_TYMED,
             Some(_) => S_OK,
@@ -576,7 +585,7 @@ impl IDataObject_Impl for DataObject_Impl {
         if dwdirection != DATADIR_GET.0 as u32 {
             return Err(E_NOTIMPL.into());
         }
-        unsafe { SHCreateStdEnumFmtEtc(&self.offered) }
+        unsafe { SHCreateStdEnumFmtEtc(&self.offered.0) }
     }
 
     fn DAdvise(
