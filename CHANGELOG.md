@@ -3,7 +3,9 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
-## Unreleased
+## 0.6.1 — 2026-12-09
+
+windows-rs 0.101; no change to what the agent does.
 
 ### Changed
 
