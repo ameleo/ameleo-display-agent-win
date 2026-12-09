@@ -5,11 +5,19 @@ This file lists the changes in each release. The builds are available on the
 
 ## Unreleased
 
+### Changed
+
 - The repository is renamed `qdw-agent-win`, the crate `qdw-agent`, and the release archive
   `qdw-agent-win-<version>-x86_64-windows`. The D-Bus contract comes from
   [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.4.1, the renamed
   ameleo-display-protocol. What is installed keeps its names: `ameleo-display-agent.exe`, its
   service, its print package and pipe.
+
+### Removed
+
+- **Client drives** (`Drive1`): a client drive mounted in the guest gives every program of the
+  session, and anything that runs in it, the client's files. The agent no longer serves `Drive1`
+  and no longer loads Dokany; Dokany may be uninstalled from the guests.
 
 ## 0.4.2 — 2026-11-28
 
