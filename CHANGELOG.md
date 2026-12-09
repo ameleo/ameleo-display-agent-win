@@ -3,7 +3,11 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
-## Unreleased
+## 0.6.0 — 2026-12-09
+
+What is installed takes the name qdw-agent, like the repository: `qdw-agent.exe`, the
+`qdw-agent` service, and the Print Support App `qdw-agent-print.msix`, which must be of the same
+names. `install` removes an agent of a previous version.
 
 ### Changed
 
