@@ -179,7 +179,7 @@ fn run_session(role: &str, stderr: bool) -> anyhow::Result<()> {
     let _log = init_logging(role, stderr);
     log_panics();
     tracing::info!("qdw-agent {} starting ({role})", env!("CARGO_PKG_VERSION"));
-    // Physical pixels everywhere, the pointer mapping depends on it.
+    // Physical pixels everywhere: the consent windows size themselves per monitor.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     service::watch_stop_event();
     if stderr {

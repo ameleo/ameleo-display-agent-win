@@ -5,9 +5,13 @@ the host and the agent talk over one virtio-serial port, with a peer-to-peer D-B
 and one versioned D-Bus interface per feature, as defined by
 [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol).
 
-It provides the absolute mouse, the clipboard (text, images and files), the file transfer to
-Downloads, the client printers, the display effects, and the signed-in user's
-consent before someone views or controls the session.
+It provides the clipboard (text, images and files), the file transfer to Downloads, the client
+printers, the display effects, and the signed-in user's consent before someone views or controls
+the session.
+
+The agent does not move the pointer: the host drives a USB tablet, which works from boot, on the
+logon screen and without the agent. On several monitors, a mouse filter driver makes the tablet
+cover the whole virtual desktop.
 
 It runs on Windows 10 (version 1703 or later) and Windows 11. The client printers need the Print
 Support App package (`qdw-agent-print.msix`), which needs Windows 11 (build 22000 or
@@ -40,7 +44,7 @@ The modules of `crates/agent/src`, by feature:
 |---|---|
 | `main`, `service`, `session`, `ifaces` | Entry points, the Windows service, the D-Bus session and its `Agent.*` interfaces |
 | `channel/` | The virtio-serial port and the D-Bus sessions on it |
-| `desktop/` | The desktop thread: the input desktop, the session state, the mouse, the clipboard ownership and the display effects |
+| `desktop/` | The desktop thread: the input desktop, the session state, the clipboard ownership and the display effects |
 | `clipboard/` | The clipboard formats and their conversions |
 | `file_clipboard/` | The clipboard of files: file lists, the virtual file data object and its helper process |
 | `feature`, `filexfer` | The features with their own interfaces; files sent from the host and saved in Downloads |
@@ -115,7 +119,7 @@ Logging never blocks the agent: if the writer falls behind, lines are dropped.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `QDW_AGENT_LOG` | `info` | The `tracing` filter, such as `debug` or `debug,qdw_agent::ifaces=trace` (to see pointer events) |
+| `QDW_AGENT_LOG` | `info` | The `tracing` filter, such as `debug` or `debug,qdw_agent::printer=trace` |
 
 ## How the agent implements the protocol
 
@@ -124,13 +128,6 @@ interfaces for hosts. This section describes how this agent implements them in W
 
 The agent follows the D-Bus framing on the stream and polls `HostConnected` on the port, because
 vioserial does not complete a pending read when the host goes away.
-
-### Mouse
-
-The agent matches `head` against the `QueryDisplayConfig` target id, since the display driver
-uses the virtio-gpu scanout index as the `VidPnTargetId`; the pointer follows any layout the user
-picks. It handles the calls of `Mouse1` one by one in arrival order, so a release never
-overtakes its press, and it drops the moves that the next move replaces.
 
 ### Clipboard
 
@@ -210,8 +207,7 @@ the temp directory.
 
 | spice-vdagent | This agent |
 |---|---|
-| Absolute mouse, multiple monitors, 5 buttons, wheel | Same, plus the horizontal wheel and high resolution scrolling |
-| Mouse on the logon screen and the UAC secure desktop | Same (it runs as SYSTEM in the session and follows the input desktop) |
+| Absolute mouse, multiple monitors, 5 buttons, wheel | **Left to the host**: a USB tablet, with a mouse filter driver for several monitors (`Mouse1` is not served) |
 | Clipboard text, both ways, on demand | Same; the agent converts line endings |
 | Clipboard images in PNG and BMP | Same, plus the registered `PNG` format, which keeps transparency |
 | No file copy and paste through the clipboard | Files and folders, both ways, the MS-RDPECLIP way (`FileClipboard1`) |
@@ -220,7 +216,7 @@ the temp directory.
 | Maximum clipboard size | `Clipboard1.MaxSize` property |
 | Disabling wallpaper, font smoothing and animations, kept across reboots and applied again at logon | Same |
 | File transfer to Downloads, `name (n).ext`, disk space check, refused when locked, opens Explorer | Same, with flow control through method replies |
-| Reset when the client disconnects | `Agent1.Reset()`, done implicitly on every new session; it releases the buttons left down and the host clipboard, aborts the file transfers, removes the client printers, and locks the session; stopping the agent removes them too |
+| Reset when the client disconnects | `Agent1.Reset()`, done implicitly on every new session; it releases the host clipboard, aborts the file transfers, removes the client printers, and locks the session; stopping the agent removes them too |
 | The service restarts the agent after a crash or a console change | Same |
 | Monitor configuration (`SetDisplayConfig`) | **Left out on purpose**: the layout belongs to the display driver |
 | Color depth | Left out (meaningless on a virtual GPU) |

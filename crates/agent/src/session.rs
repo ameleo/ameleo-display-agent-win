@@ -21,7 +21,7 @@ use crate::feature::Feature;
 use crate::file_clipboard::FileClipboard;
 use crate::filexfer::FileTransfer;
 use crate::host::{HOST_CALL_TIMEOUT, Host};
-use crate::ifaces::{AgentIface, ClipboardIface, DisplayIface, MouseIface, Shared};
+use crate::ifaces::{AgentIface, ClipboardIface, DisplayIface, Shared};
 use crate::printer::ClientPrinters;
 
 struct Session {
@@ -146,7 +146,6 @@ async fn build(split: transport::Split, shared: Arc<Shared>) -> zbus::Result<Con
         .p2p()
         .auth_mechanism(AuthMechanism::Anonymous)
         .serve_at(AGENT_PATH, AgentIface(shared.clone()))
-        .serve_at(AGENT_PATH, MouseIface(shared.clone()))
         .serve_at(AGENT_PATH, ClipboardIface(shared.clone()))
         .serve_at(AGENT_PATH, DisplayIface(shared.clone()));
     for f in &shared.features {
@@ -298,7 +297,6 @@ mod tests {
             .unwrap();
         assert_eq!(agent.version().await.unwrap(), env!("CARGO_PKG_VERSION"));
         let channels = vec![
-            proto::iface::MOUSE,
             proto::iface::CLIPBOARD,
             proto::iface::DISPLAY,
             proto::iface::FILE_TRANSFER,

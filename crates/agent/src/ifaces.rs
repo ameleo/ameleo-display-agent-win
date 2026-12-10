@@ -16,7 +16,7 @@ use crate::desktop::{Cmd, DesktopHandle};
 use crate::feature::Feature;
 
 /// The interfaces the desktop thread serves.
-pub const OWN_CHANNELS: &[&str] = &[iface::MOUSE, iface::CLIPBOARD, iface::DISPLAY];
+pub const OWN_CHANNELS: &[&str] = &[iface::CLIPBOARD, iface::DISPLAY];
 
 pub struct Shared {
     pub desktop: DesktopHandle,
@@ -95,37 +95,6 @@ impl AgentIface {
         tracing::info!("remote client reset");
         self.0.reset();
         crate::user::lock_session();
-    }
-}
-
-pub struct MouseIface(pub Arc<Shared>);
-
-/// `spawn = false`: calls are handled one by one in arrival order. By
-/// default zbus runs each call in its own task, so a release could overtake
-/// its press on the 2-thread runtime and leave the button down, and moves
-/// could jitter. The methods only queue an event: nothing blocks.
-#[zbus::interface(name = "fr.ameleo.Agent.Mouse1", spawn = false)]
-impl MouseIface {
-    fn set_abs_position(&self, head: u32, x: u32, y: u32) {
-        tracing::trace!(head, x, y, "mouse move received");
-        self.0.desktop.send(Cmd::Move { head, x, y });
-    }
-
-    fn press(&self, button: u32) {
-        tracing::trace!(button, "mouse press received");
-        self.0.desktop.send(Cmd::Button { button, down: true });
-    }
-
-    fn release(&self, button: u32) {
-        tracing::trace!(button, "mouse release received");
-        self.0.desktop.send(Cmd::Button {
-            button,
-            down: false,
-        });
-    }
-
-    fn scroll(&self, dx: i32, dy: i32) {
-        self.0.desktop.send(Cmd::Scroll { dx, dy });
     }
 }
 
