@@ -2,9 +2,9 @@
 
 //! The desktop thread: everything that needs a window or the input desktop.
 //!
-//! One thread owns a hidden window on the current input desktop. It injects
-//! the mouse, owns the clipboard for the host (delayed rendering), listens
-//! for clipboard changes and session events, and applies desktop effects.
+//! One thread owns a hidden window on the current input desktop. It owns
+//! the clipboard for the host (delayed rendering), listens for clipboard
+//! changes and session events, and applies desktop effects.
 //!
 //! When the input desktop switches (logon screen, Ctrl+Alt+Del, UAC secure
 //! desktop), the window is destroyed, the thread moves to the new desktop
@@ -15,7 +15,6 @@
 //! [`Notify`] back.
 
 pub mod display_settings;
-pub mod mouse;
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -44,8 +43,8 @@ use windows_sys::Win32::System::Threading::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetWindowThreadProcessId,
     MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, QS_ALLINPUT,
-    RegisterClassW, TranslateMessage, WM_CLIPBOARDUPDATE, WM_DESTROYCLIPBOARD, WM_DISPLAYCHANGE,
-    WM_RENDERALLFORMATS, WM_RENDERFORMAT, WM_WTSSESSION_CHANGE, WNDCLASSW,
+    RegisterClassW, TranslateMessage, WM_CLIPBOARDUPDATE, WM_DESTROYCLIPBOARD, WM_RENDERALLFORMATS,
+    WM_RENDERFORMAT, WM_WTSSESSION_CHANGE, WNDCLASSW,
 };
 use zbus::proxy::CacheProperties;
 
@@ -54,7 +53,6 @@ use crate::feature::ClipboardFormats;
 use crate::host::{CallFn, Host, HostReply};
 use crate::win::{Event, from_wide, wide};
 use display_settings::Effects;
-use mouse::Mouse;
 
 const CLASS_NAME: &str = "AmeleoDisplayAgentDesktop";
 const RENDER_TIMEOUT: Duration = Duration::from_secs(5);
@@ -68,19 +66,6 @@ const WTS_SESSION_UNLOCK: usize = 8;
 
 /// Requests to the desktop thread.
 pub enum Cmd {
-    Move {
-        head: u32,
-        x: u32,
-        y: u32,
-    },
-    Button {
-        button: u32,
-        down: bool,
-    },
-    Scroll {
-        dx: i32,
-        dy: i32,
-    },
     /// The host owns the clipboard.
     Grab {
         serial: u32,
@@ -95,8 +80,8 @@ pub enum Cmd {
         reply: oneshot::Sender<Result<(u32, clipboard::Content), String>>,
     },
     SetEffects(Effects),
-    /// New D-Bus session or remote client gone: forget host state, release
-    /// buttons left down and re-announce what the guest owns.
+    /// New D-Bus session or remote client gone: forget host state and
+    /// re-announce what the guest owns.
     Reset,
     /// A D-Bus session is up: tell the host what the guest clipboard holds.
     Announce,
@@ -152,7 +137,6 @@ enum Owner {
 
 struct Desktop {
     hwnd: HWND,
-    mouse: Mouse,
     owner: Owner,
     guest_serial: u32,
     png: u32,
@@ -268,7 +252,6 @@ fn run(
         DESKTOP.with_borrow_mut(|d| {
             let d = d.get_or_insert_with(|| Desktop {
                 hwnd,
-                mouse: Mouse::new(),
                 owner: Owner::None,
                 guest_serial: 0,
                 png: clipboard::png_format(),
@@ -280,7 +263,6 @@ fn run(
                 formats: formats.clone(),
             });
             d.hwnd = hwnd;
-            d.mouse.refresh();
             // A lock (or an unlock) the notification missed, the window
             // being replaced as the input desktop switched.
             if let Some(locked) = session_locked_now() {
@@ -442,18 +424,10 @@ fn desktop_name(hdesk: windows_sys::Win32::System::StationsAndDesktops::HDESK) -
 
 fn process_commands(rx: &std_mpsc::Receiver<Cmd>) {
     let cmds: Vec<Cmd> = rx.try_iter().collect();
-    let skip: Vec<bool> = (0..cmds.len()).map(|i| move_superseded(&cmds, i)).collect();
     DESKTOP.with_borrow_mut(|d| {
         let Some(d) = d else { return };
-        for (cmd, skip) in cmds.into_iter().zip(skip) {
+        for cmd in cmds {
             match cmd {
-                Cmd::Move { .. } if skip => {}
-                Cmd::Move { head, x, y } => {
-                    tracing::trace!(head, x, y, "mouse move injected");
-                    d.mouse.move_to(head, x, y)
-                }
-                Cmd::Button { button, down } => d.mouse.button(button, down),
-                Cmd::Scroll { dx, dy } => d.mouse.scroll(dx, dy),
                 Cmd::Grab { serial, mimes } => d.host_grab(serial, mimes),
                 Cmd::Release => {
                     tracing::info!("host released the clipboard");
@@ -482,7 +456,6 @@ fn process_commands(rx: &std_mpsc::Receiver<Cmd>) {
                     display_settings::apply(e);
                 }
                 Cmd::Reset => {
-                    d.mouse.release_all();
                     d.host_release();
                     d.announce_guest();
                 }
@@ -490,13 +463,6 @@ fn process_commands(rx: &std_mpsc::Receiver<Cmd>) {
             }
         }
     });
-}
-
-/// A move followed directly by another move is never seen: only the last
-/// position of a run of moves matters. A move before a button or wheel
-/// event is kept, the event happens where the host saw the pointer.
-fn move_superseded(cmds: &[Cmd], i: usize) -> bool {
-    matches!(cmds[i], Cmd::Move { .. }) && matches!(cmds.get(i + 1), Some(Cmd::Move { .. }))
 }
 
 impl Desktop {
@@ -739,45 +705,8 @@ unsafe extern "system" fn wnd_proc(
                 d.owner = Owner::None;
             }
         }),
-        WM_DISPLAYCHANGE => with(&mut |d| d.mouse.refresh()),
         WM_WTSSESSION_CHANGE => with(&mut |d| d.session_change(wparam)),
         _ => return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
     0
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn mv(x: u32) -> Cmd {
-        Cmd::Move { head: 0, x, y: 0 }
-    }
-
-    fn kept_moves(cmds: &[Cmd]) -> Vec<u32> {
-        (0..cmds.len())
-            .filter(|&i| !move_superseded(cmds, i))
-            .filter_map(|i| match cmds[i] {
-                Cmd::Move { x, .. } => Some(x),
-                _ => None,
-            })
-            .collect()
-    }
-
-    #[test]
-    fn moves_coalesce_only_between_other_events() {
-        let press = || Cmd::Button {
-            button: 0,
-            down: true,
-        };
-        let release = || Cmd::Button {
-            button: 0,
-            down: false,
-        };
-        // The press must happen at 2, the release at 4.
-        let cmds = [mv(1), mv(2), press(), mv(3), mv(4), release(), mv(5)];
-        assert_eq!(kept_moves(&cmds), [2, 4, 5]);
-        assert_eq!(kept_moves(&[mv(1), mv(2), mv(3)]), [3]);
-        assert_eq!(kept_moves(&[press(), mv(7)]), [7]);
-    }
 }

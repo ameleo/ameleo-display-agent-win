@@ -3,6 +3,15 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
+## Unreleased
+
+### Removed
+
+- **Mouse:** the agent no longer serves `Mouse1` and no longer lists it in `Agent1.Channels`.
+  The host drives the pointer with its USB tablet, which works from boot, on the logon screen
+  and without the agent; a mouse filter driver makes the tablet cover every monitor.
+  `Agent1.Reset` no longer has buttons to release.
+
 ## 0.6.1 — 2026-12-09
 
 windows-rs 0.101; no change to what the agent does.
