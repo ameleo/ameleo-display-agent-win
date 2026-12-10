@@ -3,7 +3,10 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
-## Unreleased
+## 0.7.0 — 2026-12-10
+
+The agent no longer moves the pointer: the host drives its USB tablet, with a mouse filter
+driver for several monitors.
 
 ### Removed
 
