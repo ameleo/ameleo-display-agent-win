@@ -14,6 +14,8 @@ driver for several monitors.
   The host drives the pointer with its USB tablet, which works from boot, on the logon screen
   and without the agent; a mouse filter driver makes the tablet cover every monitor.
   `Agent1.Reset` no longer has buttons to release.
+- The agent uses [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.7.0,
+  which removes `Mouse1`.
 
 ## 0.6.1 — 2026-12-09
 

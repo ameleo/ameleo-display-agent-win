@@ -360,8 +360,8 @@ dependencies = [
 
 [[package]]
 name = "qdw-agent-protocol"
-version = "0.6.0"
-source = "git+https://github.com/ameleo/qdw-agent-protocol?tag=v0.6.0#134c3a9b72bdeb44260a235c116f035d23dbbb64"
+version = "0.7.0"
+source = "git+https://github.com/ameleo/qdw-agent-protocol?tag=v0.7.0#003de5295c6d3ee6807a5fe5f834a5fcbac51b42"
 dependencies = [
  "zbus",
 ]
